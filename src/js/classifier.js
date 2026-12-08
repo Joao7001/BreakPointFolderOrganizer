@@ -258,6 +258,19 @@ const CategoryClassifier = {
   },
 
   classifyFile(originalName, relativePath, config, sourceRole = "Final File", visualInfo = null, forceInclude = false) {
+    const res = this._classifyFileCore(originalName, relativePath, config, sourceRole, visualInfo, forceInclude);
+    if (!res.autoExcluded && config && config.isMultiDesign) {
+      res.targetFolder = BreakPointConfig.applyMultiDesignPrefix(res.targetFolder, config.designNumber, config.designLetter, true);
+      if (Array.isArray(res.sharedAdultKidsFolders)) {
+        res.sharedAdultKidsFolders = res.sharedAdultKidsFolders.map((f) =>
+          BreakPointConfig.applyMultiDesignPrefix(f, config.designNumber, config.designLetter, true)
+        );
+      }
+    }
+    return res;
+  },
+
+  _classifyFileCore(originalName, relativePath, config, sourceRole = "Final File", visualInfo = null, forceInclude = false) {
     const productNameClean = this.cleanProductPartForColor(originalName);
     const fileNameOnlyLower = originalName.split("/").pop().toLowerCase();
     const relPathLower = String(relativePath || "").toLowerCase();

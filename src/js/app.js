@@ -77,13 +77,31 @@ window.syncHeaderBadgesImmediate = function () {
   const displayLet = rawLet || "-";
   const displayZipLet = rawZipLet || "-";
 
-  if (mainBadge) mainBadge.textContent = `#${displayNum} ${displayLet}`;
+  const extraDesigns = typeof AppState !== "undefined" && Array.isArray(AppState.extraDesigns) ? AppState.extraDesigns : [];
+  const isMulti = extraDesigns.length > 0;
+
+  const multiBadge = document.getElementById("badgeMultiSetupActive");
+  if (multiBadge) multiBadge.classList.toggle("hidden", !isMulti);
+
+  document.querySelectorAll(".extra-design-number-display").forEach((el) => {
+    if (el.tagName === "INPUT") el.value = `#${displayNum}`;
+    else el.textContent = `#${displayNum}`;
+  });
+
+  if (mainBadge) {
+    if (isMulti) {
+      const allLetters = [displayLet, ...extraDesigns.map(d => (d.designLetter || "").trim().toUpperCase() || "-")];
+      mainBadge.textContent = `#${displayNum} ${allLetters.join(" ")}`;
+    } else {
+      mainBadge.textContent = `#${displayNum} ${displayLet}`;
+    }
+  }
 
   if (setupZipContainer) {
     setupZipContainer.classList.toggle("hidden", topType !== "Centered");
   }
 
-  if (topType === "Centered") {
+  if (!isMulti && topType === "Centered") {
     if (zipBadge) zipBadge.classList.remove("hidden");
     if (zipText) zipText.textContent = `#${displayNum} ${displayZipLet}`;
   } else {
@@ -96,6 +114,8 @@ const AppState = {
   finalFile: null,
   extraZipFiles: [],
   rawEntriesCache: [],
+  extraDesigns: [],
+  extraDesignCounter: 1,
   processingQueue: [],
   lastExportResult: null,
   activeModalItemId: null,
@@ -110,6 +130,10 @@ const AppState = {
   invLastBlob: null,
   invLastFilename: "relatorio_estoque.xlsx",
 
+  isMultiDesign() {
+    return this.extraDesigns.length > 0;
+  },
+
   getConfig() {
     return {
       designNumber: document.getElementById("inputDesignNumber").value.trim() || "980",
@@ -120,8 +144,47 @@ const AppState = {
       onlyCreateActiveFolders: true,
       autoRemoveThumbnailsAndPatches: true,
       shareMockupsAdultKids: true,
-      enableVisualAI: true
+      enableVisualAI: true,
+      isMultiDesign: this.isMultiDesign()
     };
+  },
+
+  getAllDesignConfigs() {
+    const baseCfg = this.getConfig();
+    const isMulti = this.isMultiDesign();
+    const list = [{ ...baseCfg, id: "d1", index: 0, isMultiDesign: isMulti }];
+    this.extraDesigns.forEach((d, idx) => {
+      list.push({
+        id: d.id,
+        index: idx + 1,
+        designNumber: baseCfg.designNumber,
+        designLetter: (d.designLetter || "").trim().toUpperCase() || "A",
+        topwearType: d.topwearType || "Centered",
+        zipUpLetter: (d.zipUpLetter || "B").trim().toUpperCase(),
+        defaultAcademy: (d.defaultAcademy || "").trim() || baseCfg.defaultAcademy,
+        onlyCreateActiveFolders: true,
+        autoRemoveThumbnailsAndPatches: true,
+        shareMockupsAdultKids: true,
+        enableVisualAI: true,
+        isMultiDesign: isMulti
+      });
+    });
+    return list;
+  },
+
+  getAllAvailableFolders() {
+    const seen = new Set();
+    const result = [];
+    for (const cfg of this.getAllDesignConfigs()) {
+      const folders = BreakPointConfig.getStandardFolders(cfg.designNumber, cfg.designLetter, cfg.topwearType, cfg.zipUpLetter, !!cfg.isMultiDesign);
+      for (const f of folders) {
+        if (!seen.has(f)) {
+          seen.add(f);
+          result.push(f);
+        }
+      }
+    }
+    return result;
   }
 };
 
@@ -169,7 +232,9 @@ const UIController = {
     document.getElementById("statusMockupZip").textContent = AppState.mockupFile ? `✓ ${AppState.mockupFile.name}` : "Nenhum arquivo selecionado";
     document.getElementById("statusFinalZip").textContent = AppState.finalFile ? `✓ ${AppState.finalFile.name}` : "Nenhum arquivo selecionado";
     document.getElementById("badgeBothZipsStatus").classList.remove("hidden");
-    await this.handleAnalyze();
+    if (!AppState.isMultiDesign()) {
+      await this.handleAnalyze();
+    }
   },
 
   assignMultipleMystoreZips(fileList) {
@@ -212,18 +277,19 @@ const UIController = {
     document.getElementById("btnTabWorkflow").addEventListener("click", () => this.switchTab("workflow"));
     document.getElementById("btnTabMystore").addEventListener("click", () => this.switchTab("mystore"));
 
-    ["inputDesignNumber", "inputDesignLetter", "selectTopwearType", "inputZipUpLetter"].forEach((id) => {
+    ["inputDesignNumber", "inputDesignLetter", "selectTopwearType", "inputZipUpLetter", "inputDefaultAcademy"].forEach((id) => {
       const el = document.getElementById(id);
+      if (!el) return;
       const onUpdate = () => {
         window.syncHeaderBadgesImmediate();
-        if (AppState.rawEntriesCache.length > 0) {
-          AppState.processingQueue = ZipProcessor.buildProcessingQueue(AppState.rawEntriesCache, AppState.getConfig());
-          this.refreshAllPreviewViews();
-        }
+        this.rebuildAllQueuesIfCached();
       };
       el.addEventListener("input", onUpdate);
       el.addEventListener("change", onUpdate);
     });
+
+    const btnAddBottom = document.getElementById("btnAddExtraDesignBottom");
+    if (btnAddBottom) btnAddBottom.addEventListener("click", () => this.addExtraDesign());
 
     const fileBothInput = document.getElementById("fileBothZips");
     document.getElementById("btnSelectBothZips").addEventListener("click", () => {
@@ -423,8 +489,276 @@ const UIController = {
     window.syncHeaderBadgesImmediate();
   },
 
+  addExtraDesign() {
+    AppState.extraDesignCounter += 1;
+    const id = `extra_${AppState.extraDesignCounter}`;
+    AppState.extraDesigns.push({
+      id,
+      designLetter: "",
+      topwearType: "Centered",
+      zipUpLetter: "",
+      defaultAcademy: "",
+      mockupFile: null,
+      finalFile: null,
+      extraZipFiles: [],
+      rawEntriesCache: []
+    });
+    this.renderExtraDesigns();
+    window.syncHeaderBadgesImmediate();
+    this.rebuildAllQueuesIfCached();
+  },
+
+  removeExtraDesign(id) {
+    AppState.extraDesigns = AppState.extraDesigns.filter(d => d.id !== id);
+    this.renderExtraDesigns();
+    window.syncHeaderBadgesImmediate();
+    this.rebuildAllQueuesIfCached();
+  },
+
+  assignExtraDesignMultipleZips(id, fileList) {
+    const design = AppState.extraDesigns.find(d => d.id === id);
+    if (!design) return;
+    const files = Array.from(fileList || []).filter(f => f.name.toLowerCase().endsWith(".zip") || f.type.includes("zip"));
+    if (files.length === 0) return alert("Por favor, selecione arquivos no formato .ZIP.");
+
+    design.extraZipFiles = [];
+    if (files.length === 1) {
+      if (/final/i.test(files[0].name) && !/mockup/i.test(files[0].name)) design.finalFile = files[0];
+      else design.mockupFile = files[0];
+    } else {
+      design.mockupFile = null;
+      design.finalFile = null;
+      const remaining = [];
+      for (const f of files) {
+        const lower = f.name.toLowerCase();
+        if (!design.mockupFile && lower.includes("mockup")) design.mockupFile = f;
+        else if (!design.finalFile && lower.includes("final")) design.finalFile = f;
+        else remaining.push(f);
+      }
+      for (const rem of remaining) {
+        if (!design.mockupFile) design.mockupFile = rem;
+        else if (!design.finalFile) design.finalFile = rem;
+        else design.extraZipFiles.push(rem);
+      }
+    }
+    this.renderExtraDesigns();
+  },
+
+  renderExtraDesigns() {
+    const container = document.getElementById("extraDesignsContainer");
+    if (!container) return;
+    if (AppState.extraDesigns.length === 0) {
+      container.innerHTML = "";
+      return;
+    }
+    const mainNum = (document.getElementById("inputDesignNumber")?.value.trim().replace(/^#+/, "")) || "---";
+
+    container.innerHTML = AppState.extraDesigns.map((d, idx) => {
+      const designNumberLabel = idx + 2;
+      const isCentered = d.topwearType === "Centered";
+      const hasBothLoaded = !!(d.mockupFile || d.finalFile);
+      const mockupText = d.mockupFile ? `✓ ${d.mockupFile.name}` : "Nenhum arquivo selecionado";
+      const finalText = d.finalFile ? `✓ ${d.finalFile.name}` : "Nenhum arquivo selecionado";
+
+      return `
+        <div class="border-2 border-[#d49b27] bg-[#fffdf8] rounded-xl p-4 sm:p-5 space-y-4 shadow-sm" data-extra-card="${d.id}">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#efe9dc] pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded bg-[#17181c] text-[#f3be4f] font-black text-[11px] uppercase tracking-wider">Design #${designNumberLabel}</span>
+              <span class="text-xs font-bold text-[#4a463d]">Mesmo Customer #: <strong class="extra-design-number-display font-mono text-[#17181c]">#${mainNum}</strong></span>
+            </div>
+            <button type="button" data-remove-extra="${d.id}" class="px-3 py-1.5 rounded-lg bg-[#fce8e6] hover:bg-[#f8d2ce] text-[#bf2626] font-bold text-[11px] uppercase cursor-pointer">
+              ✖ Remover Design
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#4a463d] mb-1.5">Customer / Design #</label>
+              <input type="text" value="#${mainNum}" disabled class="extra-design-number-display w-full h-10 px-3.5 rounded-lg bg-[#f2ece1] border border-[#dcd3c0] text-[#4a463d] text-sm font-mono font-bold cursor-not-allowed" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#4a463d] mb-1.5">Design Letter *</label>
+              <input type="text" data-extra-letter="${d.id}" value="${d.designLetter || ""}" maxlength="5" placeholder="EX: G" class="w-full h-10 px-3.5 rounded-lg bg-white border border-[#cfc6b4] text-[#17181c] placeholder-[#9ca3af] text-sm font-mono font-bold uppercase focus:border-[#17181c] focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#4a463d] mb-1.5">Posição da Logo (Topwear) *</label>
+              <select data-extra-topwear="${d.id}" class="w-full h-10 px-3 rounded-lg bg-white border border-[#cfc6b4] text-[#17181c] text-xs font-bold focus:border-[#17181c] focus:outline-none">
+                <option value="Centered" ${isCentered ? "selected" : ""}>Centered (Separa Zip Up em # Letra)</option>
+                <option value="Pocket" ${!isCentered ? "selected" : ""}>Pocket (Zip Up junta na mesma letra)</option>
+              </select>
+            </div>
+
+            <div class="${isCentered ? "" : "hidden"}" data-extra-zip-container="${d.id}">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#785212] mb-1.5">Zip Up Letter *</label>
+              <input type="text" data-extra-zip-letter="${d.id}" value="${d.zipUpLetter || ""}" maxlength="5" placeholder="EX: B" class="w-full h-10 px-3.5 rounded-lg bg-[#fdf4dc] border border-[#d49b27] text-[#17181c] placeholder-[#a8997c] text-sm font-mono font-bold uppercase focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-[#4a463d] mb-1.5">Academia Padrão (Opcional)</label>
+              <input type="text" data-extra-academy="${d.id}" value="${d.defaultAcademy || ""}" placeholder="Herda do Design 1 se vazio" class="w-full h-10 px-3.5 rounded-lg bg-white border border-[#cfc6b4] text-[#17181c] placeholder-[#9ca3af] text-sm font-medium focus:border-[#17181c] focus:outline-none" />
+            </div>
+          </div>
+
+          <div data-extra-dropzone="${d.id}" class="bg-[#17181c] text-[#faf7f1] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 border-2 border-transparent transition">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-widest text-[#f3be4f]">IMPORTAÇÃO UNIFICADA · DESIGN #${designNumberLabel}</span>
+                <span class="${hasBothLoaded ? "" : "hidden"} px-2 py-0.5 rounded bg-[#1b7a4e] text-white text-[10px] font-bold">✓ Carregados</span>
+              </div>
+              <div class="text-xs font-bold text-white mt-0.5">Selecione os 2 ZIPs deste design (ou arraste para cá)</div>
+            </div>
+            <div class="shrink-0">
+              <input type="file" data-extra-file-both="${d.id}" accept=".zip,application/zip,application/x-zip-compressed" multiple class="hidden" />
+              <button type="button" data-extra-btn-both="${d.id}" class="px-4 py-2.5 rounded-lg bg-[#faf7f1] hover:bg-[#f3be4f] text-[#17181c] font-black text-xs uppercase tracking-wider transition shadow cursor-pointer inline-flex items-center gap-2">
+                <span>📦 Selecionar os Dois ZIPs</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="border border-[#d8d0be] rounded-xl p-3.5 bg-[#faf7f1] flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-[#17181c]">ZIP 1 · MOCKUPS (DESIGN #${designNumberLabel})</span>
+                <span class="text-xs font-medium text-[#4a463d] truncate max-w-[200px]" title="${mockupText}">${mockupText}</span>
+              </div>
+              <input type="file" data-extra-file-mockup="${d.id}" accept=".zip,application/zip,application/x-zip-compressed" class="block w-full text-xs text-[#4a463d] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#17181c] file:text-[#faf7f1] hover:file:bg-[#2c2e36] cursor-pointer" />
+            </div>
+
+            <div class="border border-[#d8d0be] rounded-xl p-3.5 bg-[#faf7f1] flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-[#17181c]">ZIP 2 · FINAL FILES (DESIGN #${designNumberLabel})</span>
+                <span class="text-xs font-medium text-[#4a463d] truncate max-w-[200px]" title="${finalText}">${finalText}</span>
+              </div>
+              <input type="file" data-extra-file-final="${d.id}" accept=".zip,application/zip,application/x-zip-compressed" class="block w-full text-xs text-[#4a463d] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#17181c] file:text-[#faf7f1] hover:file:bg-[#2c2e36] cursor-pointer" />
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll("[data-remove-extra]").forEach(btn => {
+      btn.addEventListener("click", () => this.removeExtraDesign(btn.getAttribute("data-remove-extra")));
+    });
+
+    container.querySelectorAll("[data-extra-letter]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const d = AppState.extraDesigns.find(x => x.id === inp.getAttribute("data-extra-letter"));
+        if (d) {
+          d.designLetter = inp.value.trim().toUpperCase();
+          window.syncHeaderBadgesImmediate();
+          this.rebuildAllQueuesIfCached();
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-extra-topwear]").forEach(sel => {
+      sel.addEventListener("change", () => {
+        const id = sel.getAttribute("data-extra-topwear");
+        const d = AppState.extraDesigns.find(x => x.id === id);
+        if (d) {
+          d.topwearType = sel.value;
+          const zipCont = container.querySelector(`[data-extra-zip-container="${id}"]`);
+          if (zipCont) zipCont.classList.toggle("hidden", sel.value !== "Centered");
+          this.rebuildAllQueuesIfCached();
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-extra-zip-letter]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const d = AppState.extraDesigns.find(x => x.id === inp.getAttribute("data-extra-zip-letter"));
+        if (d) {
+          d.zipUpLetter = inp.value.trim().toUpperCase();
+          this.rebuildAllQueuesIfCached();
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-extra-academy]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const d = AppState.extraDesigns.find(x => x.id === inp.getAttribute("data-extra-academy"));
+        if (d) {
+          d.defaultAcademy = inp.value.trim();
+          this.rebuildAllQueuesIfCached();
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-extra-btn-both]").forEach(btn => {
+      const id = btn.getAttribute("data-extra-btn-both");
+      const fileInp = container.querySelector(`[data-extra-file-both="${id}"]`);
+      btn.addEventListener("click", () => {
+        if (fileInp) {
+          fileInp.value = "";
+          fileInp.click();
+        }
+      });
+      if (fileInp) {
+        fileInp.addEventListener("change", (e) => {
+          if (e.target.files?.length > 0) this.assignExtraDesignMultipleZips(id, e.target.files);
+        });
+      }
+    });
+
+    container.querySelectorAll("[data-extra-dropzone]").forEach(dz => {
+      const id = dz.getAttribute("data-extra-dropzone");
+      dz.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dz.classList.add("border-[#f3be4f]");
+      });
+      dz.addEventListener("dragleave", () => dz.classList.remove("border-[#f3be4f]"));
+      dz.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dz.classList.remove("border-[#f3be4f]");
+        if (e.dataTransfer?.files?.length > 0) this.assignExtraDesignMultipleZips(id, e.dataTransfer.files);
+      });
+    });
+
+    container.querySelectorAll("[data-extra-file-mockup]").forEach(inp => {
+      inp.addEventListener("change", (e) => {
+        const d = AppState.extraDesigns.find(x => x.id === inp.getAttribute("data-extra-file-mockup"));
+        if (d) {
+          d.mockupFile = e.target.files[0] || null;
+          this.renderExtraDesigns();
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-extra-file-final]").forEach(inp => {
+      inp.addEventListener("change", (e) => {
+        const d = AppState.extraDesigns.find(x => x.id === inp.getAttribute("data-extra-file-final"));
+        if (d) {
+          d.finalFile = e.target.files[0] || null;
+          this.renderExtraDesigns();
+        }
+      });
+    });
+  },
+
+  rebuildAllQueuesIfCached() {
+    const allConfigs = AppState.getAllDesignConfigs();
+    const hasMainCache = AppState.rawEntriesCache.length > 0;
+    const hasExtraCache = AppState.extraDesigns.some(d => d.rawEntriesCache && d.rawEntriesCache.length > 0);
+    if (!hasMainCache && !hasExtraCache) return;
+
+    const mergedQueue = [];
+    if (hasMainCache) {
+      mergedQueue.push(...ZipProcessor.buildProcessingQueue(AppState.rawEntriesCache, allConfigs[0], "d1"));
+    }
+    AppState.extraDesigns.forEach((d, idx) => {
+      if (d.rawEntriesCache && d.rawEntriesCache.length > 0) {
+        mergedQueue.push(...ZipProcessor.buildProcessingQueue(d.rawEntriesCache, allConfigs[idx + 1], d.id));
+      }
+    });
+    AppState.processingQueue = mergedQueue;
+    this.refreshAllPreviewViews();
+  },
+
   restoreAndLearnExcludedItem(item) {
-    const cfg = AppState.getConfig();
+    const cfg = item.designConfig || AppState.getConfig();
     const sig = VisualMemoryEngine.extractGarmentSignature(item.originalName);
     VisualMemoryEngine.saveCustomRule(sig, null, null, true);
 
@@ -445,8 +779,7 @@ const UIController = {
     const item = AppState.processingQueue.find((x) => x.id === itemId);
     if (!item) return;
     AppState.activeModalItemId = itemId;
-    const cfg = AppState.getConfig();
-    const availableFolders = BreakPointConfig.getStandardFolders(cfg.designNumber, cfg.designLetter, cfg.topwearType, cfg.zipUpLetter);
+    const availableFolders = AppState.getAllAvailableFolders();
     const folderOptions = availableFolders.includes(item.targetFolder) ? availableFolders : [item.targetFolder, ...availableFolders];
 
     document.getElementById("modalItemRoleBadge").textContent = item.sourceRole.toUpperCase();
@@ -514,7 +847,7 @@ const UIController = {
 
   async handleAnalyze() {
     if (!AppState.mockupFile && !AppState.finalFile && AppState.extraZipFiles.length === 0) {
-      return alert("Selecione os arquivos ZIP.");
+      return alert("Selecione os arquivos ZIP do Design 1.");
     }
     const numVal = document.getElementById("inputDesignNumber").value.trim();
     const letVal = document.getElementById("inputDesignLetter").value.trim();
@@ -522,27 +855,64 @@ const UIController = {
       return alert("Por favor, digite o Customer / Design # e a Design Letter antes de analisar.");
     }
 
+    for (let i = 0; i < AppState.extraDesigns.length; i++) {
+      const d = AppState.extraDesigns[i];
+      if (!d.designLetter || !d.designLetter.trim()) {
+        return alert(`Por favor, digite a Design Letter do Design #${i + 2} antes de analisar.`);
+      }
+      if (!d.mockupFile && !d.finalFile && (!d.extraZipFiles || d.extraZipFiles.length === 0)) {
+        return alert(`O Design #${i + 2} (${d.designLetter.toUpperCase()}) não possui arquivos ZIP selecionados. Carregue os ZIPs ou remova o design extra.`);
+      }
+    }
+
     try {
       ZipProcessor.cancelRequested = false;
       document.getElementById("finalReportSection").classList.add("hidden");
       window.syncHeaderBadgesImmediate();
-      const cfg = AppState.getConfig();
-      const rawEntries = [];
-      if (AppState.mockupFile) {
-        const m = await ZipProcessor.extractZipEntries(AppState.mockupFile, "Mockup", cfg.enableVisualAI, (p, msg) => this.setProgress(true, Math.round(p * 0.45), msg));
-        rawEntries.push(...m);
+      const allConfigs = AppState.getAllDesignConfigs();
+      const totalDesigns = allConfigs.length;
+
+      const extractForBundle = async (bundle, cfg, designIdx) => {
+        const baseStart = Math.round((designIdx / totalDesigns) * 100);
+        const span = 100 / totalDesigns;
+        const entries = [];
+        if (bundle.mockupFile) {
+          const m = await ZipProcessor.extractZipEntries(bundle.mockupFile, "Mockup", cfg.enableVisualAI, (p, msg) =>
+            this.setProgress(true, Math.round(baseStart + (p * 0.45 * span) / 100), `[#${cfg.designLetter}] ${msg}`)
+          );
+          entries.push(...m);
+        }
+        if (bundle.finalFile) {
+          const f = await ZipProcessor.extractZipEntries(bundle.finalFile, "Final File", cfg.enableVisualAI, (p, msg) =>
+            this.setProgress(true, Math.round(baseStart + ((50 + p * 0.45) * span) / 100), `[#${cfg.designLetter}] ${msg}`)
+          );
+          entries.push(...f);
+        }
+        for (const extraZip of (bundle.extraZipFiles || [])) {
+          const roleGuess = /final/i.test(extraZip.name) ? "Final File" : "Mockup";
+          const extraEntries = await ZipProcessor.extractZipEntries(extraZip, roleGuess, cfg.enableVisualAI);
+          entries.push(...extraEntries);
+        }
+        return entries;
+      };
+
+      const mainEntries = await extractForBundle(
+        { mockupFile: AppState.mockupFile, finalFile: AppState.finalFile, extraZipFiles: AppState.extraZipFiles },
+        allConfigs[0],
+        0
+      );
+      AppState.rawEntriesCache = mainEntries;
+
+      const mergedQueue = [...ZipProcessor.buildProcessingQueue(mainEntries, allConfigs[0], "d1")];
+
+      for (let i = 0; i < AppState.extraDesigns.length; i++) {
+        const d = AppState.extraDesigns[i];
+        const dEntries = await extractForBundle(d, allConfigs[i + 1], i + 1);
+        d.rawEntriesCache = dEntries;
+        mergedQueue.push(...ZipProcessor.buildProcessingQueue(dEntries, allConfigs[i + 1], d.id));
       }
-      if (AppState.finalFile) {
-        const f = await ZipProcessor.extractZipEntries(AppState.finalFile, "Final File", cfg.enableVisualAI, (p, msg) => this.setProgress(true, 50 + Math.round(p * 0.45), msg));
-        rawEntries.push(...f);
-      }
-      for (const extraZip of AppState.extraZipFiles) {
-        const roleGuess = /final/i.test(extraZip.name) ? "Final File" : "Mockup";
-        const extraEntries = await ZipProcessor.extractZipEntries(extraZip, roleGuess, cfg.enableVisualAI);
-        rawEntries.push(...extraEntries);
-      }
-      AppState.rawEntriesCache = rawEntries;
-      AppState.processingQueue = ZipProcessor.buildProcessingQueue(rawEntries, cfg);
+
+      AppState.processingQueue = mergedQueue;
       this.setProgress(false);
       document.getElementById("previewSection").classList.remove("hidden");
       this.refreshAllPreviewViews();
@@ -668,7 +1038,7 @@ const UIController = {
     const container = document.getElementById("unifiedTreeContainer");
     const showEmpty = document.getElementById("chkShowEmptyFolders").checked;
     const cfg = AppState.getConfig();
-    const stdFolders = BreakPointConfig.getStandardFolders(cfg.designNumber, cfg.designLetter, cfg.topwearType, cfg.zipUpLetter);
+    const stdFolders = AppState.getAllAvailableFolders();
     const map = new Map();
     stdFolders.forEach(f => map.set(f, []));
     AppState.processingQueue.filter(x => x.included && !x.autoExcluded).forEach(i => {
@@ -702,8 +1072,7 @@ const UIController = {
     const tbody = document.getElementById("previewTableBody");
     const search = document.getElementById("inputSearchTable").value.trim().toLowerCase();
     const statusFilter = document.getElementById("selectFilterStatus").value;
-    const cfg = AppState.getConfig();
-    const availableFolders = BreakPointConfig.getStandardFolders(cfg.designNumber, cfg.designLetter, cfg.topwearType, cfg.zipUpLetter);
+    const availableFolders = AppState.getAllAvailableFolders();
 
     const filtered = AppState.processingQueue.filter((item) => {
       if (statusFilter === "ACTIVE" && (!item.included || item.autoExcluded)) return false;
@@ -832,7 +1201,7 @@ const UIController = {
 
       const res = await ZipProcessor.buildUnifiedExportZip(
         AppState.processingQueue,
-        AppState.getConfig(),
+        AppState.getAllDesignConfigs(),
         (p, msg) => this.setExportZipProgress(true, p, msg, startTime)
       );
       AppState.lastExportResult = res;
@@ -859,11 +1228,13 @@ const UIController = {
 
   triggerBlobDownload() {
     if (!AppState.lastExportResult?.blob) return;
-    const cfg = AppState.getConfig();
+    const allCfgs = AppState.getAllDesignConfigs();
+    const num = allCfgs[0].designNumber;
+    const lettersPart = allCfgs.map(c => c.designLetter).join("_");
     const url = URL.createObjectURL(AppState.lastExportResult.blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `BreakPoint_#${cfg.designNumber}_${cfg.designLetter}_Organizado.zip`;
+    a.download = `BreakPoint_#${num}_${lettersPart}_Organizado.zip`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -874,8 +1245,11 @@ const UIController = {
     AppState.finalFile = null;
     AppState.extraZipFiles = [];
     AppState.rawEntriesCache = [];
+    AppState.extraDesigns = [];
+    AppState.extraDesignCounter = 1;
     AppState.processingQueue = [];
     AppState.lastExportResult = null;
+    this.renderExtraDesigns();
     document.getElementById("inputDesignNumber").value = "";
     document.getElementById("inputDesignLetter").value = "";
     document.getElementById("inputZipUpLetter").value = "";

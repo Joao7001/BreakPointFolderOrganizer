@@ -100,8 +100,23 @@ const BreakPointConfig = {
     "maroon", "burgundy", "forest green", "olive", "dark green", "purple"
   ],
 
-  getStandardFolders(designNumber, designLetter, topwearType, zipUpLetter) {
-    const mainPrefix = `#${designNumber} ${designLetter}`;
+  applyMultiDesignPrefix(folderPath, designNumber, designLetter, isMultiDesign = false) {
+    if (!isMultiDesign || !folderPath) return folderPath;
+    if (folderPath === "Excluído Automaticamente") return folderPath;
+    const cleanNum = String(designNumber || "").trim().replace(/^#+/, "");
+    const cleanLet = String(designLetter || "").trim().toUpperCase();
+    const mainPrefix = `#${cleanNum} ${cleanLet}`;
+    if (/^Topwear DTF\//i.test(folderPath)) return folderPath;
+    const slashIdx = folderPath.indexOf("/");
+    if (slashIdx === -1) return `${folderPath}/${mainPrefix}`;
+    const root = folderPath.slice(0, slashIdx);
+    const rest = folderPath.slice(slashIdx + 1);
+    return `${root}/${mainPrefix}/${rest}`;
+  },
+
+  getStandardFolders(designNumber, designLetter, topwearType, zipUpLetter, isMultiDesign = false) {
+    const cleanNum = String(designNumber || "").trim().replace(/^#+/, "");
+    const mainPrefix = `#${cleanNum} ${String(designLetter || "").trim().toUpperCase()}`;
     const folders = [
       "All Black/Rashguards/Adult",
       "All Black/Rashguards/Kids",
@@ -136,7 +151,7 @@ const BreakPointConfig = {
     ];
 
     if (topwearType === "Centered" && zipUpLetter && zipUpLetter.trim() !== "") {
-      const zipPrefix = `#${designNumber} ${zipUpLetter.trim().toUpperCase()}`;
+      const zipPrefix = `#${cleanNum} ${zipUpLetter.trim().toUpperCase()}`;
       folders.push(
         `Topwear DTF/${zipPrefix}/Black/Adult`,
         `Topwear DTF/${zipPrefix}/Black/Kids`,
@@ -146,6 +161,8 @@ const BreakPointConfig = {
         `Topwear DTF/${zipPrefix}/Light Colors/Kids`
       );
     }
-    return folders;
+    return isMultiDesign
+      ? folders.map(f => this.applyMultiDesignPrefix(f, cleanNum, designLetter, true))
+      : folders;
   }
 };

@@ -93,7 +93,10 @@
       <!-- Step 1: Configuration & Upload -->
       <div class="bg-white border border-[#e2dac9] rounded-xl p-5 sm:p-6 shadow-sm space-y-5">
         <div class="border-b border-[#efe9dc] pb-3">
-          <h2 class="text-sm font-extrabold uppercase tracking-wider text-[#17181c]">1 · CONFIGURAÇÃO DO DESIGN & IMPORTAÇÃO DOS ZIPS</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-[#17181c]">1 · CONFIGURAÇÃO DO DESIGN & IMPORTAÇÃO DOS ZIPS</h2>
+            <span id="badgeMultiSetupActive" class="hidden px-2.5 py-0.5 rounded-full bg-[#17181c] text-[#f3be4f] text-[10px] font-black uppercase tracking-wider">Multi Setup Ativo · Subpastas por #Letra</span>
+          </div>
           <p class="text-xs text-[#4a463d] mt-0.5">
             Selecione <strong>Centered</strong> (separa Zip Up com letra própria) ou <strong>Pocket</strong> (coloca os mockups de Zip Up nas mesmas pastas e letra da Topwear, compartilhando o mesmo Final File).
           </p>
@@ -167,11 +170,17 @@
           </div>
         </div>
 
+        <!-- Designs Extras (Multi Setup) -->
+        <div id="extraDesignsContainer" class="space-y-4"></div>
+
         <!-- Botões de Ação e Barra de Progresso -->
         <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
           <div class="flex flex-wrap items-center gap-3">
             <button id="btnAnalyze" type="button" class="px-5 py-2.5 rounded-lg bg-[#17181c] hover:bg-[#2c2e36] text-[#faf7f1] font-bold text-xs sm:text-sm shadow transition cursor-pointer">
               🔍 Analisar e Organizar Arquivos
+            </button>
+            <button id="btnAddExtraDesignBottom" type="button" class="px-4 py-2.5 rounded-lg bg-[#fdf4dc] hover:bg-[#f6e4b2] text-[#785212] font-bold text-xs border border-[#d49b27] transition cursor-pointer">
+              + 1 Design
             </button>
             <button id="btnCancelOp" type="button" class="hidden px-4 py-2.5 rounded-lg bg-[#bf2626] hover:bg-[#a31f1f] text-white font-bold text-xs transition cursor-pointer">
               ✖ Cancelar

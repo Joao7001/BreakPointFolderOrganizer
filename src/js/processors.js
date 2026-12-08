@@ -46,7 +46,7 @@ const ZipProcessor = {
     return entries;
   },
 
-  buildProcessingQueue(rawEntries, config) {
+  buildProcessingQueue(rawEntries, config, idPrefix = "item") {
     const queue = [];
     const seenStickerKeys = new Set();
     const pathCollisionMap = new Map();
@@ -58,7 +58,8 @@ const ZipProcessor = {
 
       if (classification.autoExcluded) {
         queue.push({
-          id: `item_${nextId++}`,
+          id: `${idPrefix}_${nextId++}`,
+          designConfig: config,
           sourceRole: itemRole,
           originalName: raw.originalName,
           relativePath: raw.relativePath,
@@ -88,17 +89,18 @@ const ZipProcessor = {
       if (classification.isSticker) {
         if (classification.isStickerMockup) {
           const renameRes = RenamingEngine.renameStandardFile(raw.originalName, config.designNumber, config.designLetter.toUpperCase());
-          const dedupKey = `stickers/${renameRes.finalName}`.toLowerCase();
+          const dedupKey = `${classification.targetFolder}/${renameRes.finalName}`.toLowerCase();
           if (seenStickerKeys.has(dedupKey)) continue;
           seenStickerKeys.add(dedupKey);
           queue.push({
-            id: `item_${nextId++}`,
+            id: `${idPrefix}_${nextId++}`,
+            designConfig: config,
             sourceRole: "Mockup",
             originalName: raw.originalName,
             relativePath: raw.relativePath,
             finalName: renameRes.finalName,
             category: "Stickers",
-            targetFolder: "Stickers",
+            targetFolder: classification.targetFolder,
             isSticker: true,
             isStickerMockup: true,
             isZipUp: false,
@@ -120,13 +122,14 @@ const ZipProcessor = {
           if (seenStickerKeys.has(dedupKey)) continue;
           seenStickerKeys.add(dedupKey);
           queue.push({
-            id: `item_${nextId++}`,
+            id: `${idPrefix}_${nextId++}`,
+            designConfig: config,
             sourceRole: "Final File",
             originalName: raw.originalName,
             relativePath: raw.relativePath,
             finalName: ver.finalName,
             category: "Stickers",
-            targetFolder: "Stickers",
+            targetFolder: classification.targetFolder,
             isSticker: true,
             isStickerMockup: false,
             isZipUp: false,
@@ -187,7 +190,8 @@ const ZipProcessor = {
         }
 
         const newItem = {
-          id: `item_${nextId++}`,
+          id: `${idPrefix}_${nextId++}`,
+          designConfig: config,
           sourceRole: itemRole,
           originalName: raw.originalName,
           relativePath: raw.relativePath,
@@ -233,7 +237,8 @@ const ZipProcessor = {
         if (!pathCollisionMap.has(key)) {
           const clonedBack = {
             ...backItem,
-            id: `item_${nextId++}`,
+            id: `${idPrefix}_${nextId++}`,
+            designConfig: config,
             finalName: zipBackName,
             category: "Topwear DTF (Zip Up)",
             targetFolder: zipTargetFolder,
@@ -254,10 +259,13 @@ const ZipProcessor = {
     const createdFoldersSet = new Set();
 
     if (!onlyActive) {
-      const standardFolders = BreakPointConfig.getStandardFolders(config.designNumber, config.designLetter, config.topwearType, config.zipUpLetter);
-      for (const folderPath of standardFolders) {
-        outZip.folder(folderPath);
-        createdFoldersSet.add(folderPath);
+      const cfgList = Array.isArray(config) ? config : [config];
+      for (const cfg of cfgList) {
+        const standardFolders = BreakPointConfig.getStandardFolders(cfg.designNumber, cfg.designLetter, cfg.topwearType, cfg.zipUpLetter, !!cfg.isMultiDesign);
+        for (const folderPath of standardFolders) {
+          outZip.folder(folderPath);
+          createdFoldersSet.add(folderPath);
+        }
       }
     }
 
