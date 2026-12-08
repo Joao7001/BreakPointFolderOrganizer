@@ -79,9 +79,20 @@ window.syncHeaderBadgesImmediate = function () {
 
   const extraDesigns = typeof AppState !== "undefined" && Array.isArray(AppState.extraDesigns) ? AppState.extraDesigns : [];
   const isMulti = extraDesigns.length > 0;
+  const isLetterAfterA = Boolean(rawLet && rawLet !== "A");
 
   const multiBadge = document.getElementById("badgeMultiSetupActive");
-  if (multiBadge) multiBadge.classList.toggle("hidden", !isMulti);
+  if (multiBadge) {
+    if (isMulti) {
+      multiBadge.textContent = "Multi Setup Ativo · Subpastas por #Letra";
+      multiBadge.classList.remove("hidden");
+    } else if (isLetterAfterA) {
+      multiBadge.textContent = "Letra após A · Subpastas por #Letra";
+      multiBadge.classList.remove("hidden");
+    } else {
+      multiBadge.classList.add("hidden");
+    }
+  }
 
   document.querySelectorAll(".extra-design-number-display").forEach((el) => {
     if (el.tagName === "INPUT") el.value = `#${displayNum}`;
@@ -134,10 +145,17 @@ const AppState = {
     return this.extraDesigns.length > 0;
   },
 
+  shouldSeparateSubfolders(designLetter) {
+    if (this.isMultiDesign()) return true;
+    const clean = String(designLetter || "").trim().toUpperCase();
+    return Boolean(clean && clean !== "A");
+  },
+
   getConfig() {
+    const designLetter = (document.getElementById("inputDesignLetter").value.trim() || "L").toUpperCase();
     return {
       designNumber: document.getElementById("inputDesignNumber").value.trim() || "980",
-      designLetter: (document.getElementById("inputDesignLetter").value.trim() || "L").toUpperCase(),
+      designLetter,
       topwearType: document.getElementById("selectTopwearType").value,
       zipUpLetter: (document.getElementById("inputZipUpLetter").value.trim() || "B").toUpperCase(),
       defaultAcademy: document.getElementById("inputDefaultAcademy").value.trim(),
@@ -145,20 +163,21 @@ const AppState = {
       autoRemoveThumbnailsAndPatches: true,
       shareMockupsAdultKids: true,
       enableVisualAI: true,
-      isMultiDesign: this.isMultiDesign()
+      isMultiDesign: this.shouldSeparateSubfolders(designLetter)
     };
   },
 
   getAllDesignConfigs() {
     const baseCfg = this.getConfig();
     const isMulti = this.isMultiDesign();
-    const list = [{ ...baseCfg, id: "d1", index: 0, isMultiDesign: isMulti }];
+    const list = [{ ...baseCfg, id: "d1", index: 0, isMultiDesign: this.shouldSeparateSubfolders(baseCfg.designLetter) }];
     this.extraDesigns.forEach((d, idx) => {
+      const extraLet = (d.designLetter || "").trim().toUpperCase() || "A";
       list.push({
         id: d.id,
         index: idx + 1,
         designNumber: baseCfg.designNumber,
-        designLetter: (d.designLetter || "").trim().toUpperCase() || "A",
+        designLetter: extraLet,
         topwearType: d.topwearType || "Centered",
         zipUpLetter: (d.zipUpLetter || "B").trim().toUpperCase(),
         defaultAcademy: (d.defaultAcademy || "").trim() || baseCfg.defaultAcademy,
@@ -166,7 +185,7 @@ const AppState = {
         autoRemoveThumbnailsAndPatches: true,
         shareMockupsAdultKids: true,
         enableVisualAI: true,
-        isMultiDesign: isMulti
+        isMultiDesign: isMulti || this.shouldSeparateSubfolders(extraLet)
       });
     });
     return list;
