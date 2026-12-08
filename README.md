@@ -1,7 +1,7 @@
 # Break Point — Internal Operations Suite
 
-[![Baixar Instalador Windows (Setup .exe)](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_DOWNLOAD_WINDOWS-Setup_1.0.5.exe-1b7a4e?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Joao7001/BreakPointFolderOrganizer/releases/latest/download/Break-Point-Folder-Organizer-Setup-1.0.5.exe)
-[![GitHub Releases](https://img.shields.io/badge/Releases-v1.0.5-17181c?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Joao7001/BreakPointFolderOrganizer/releases/latest)
+[![Baixar Instalador Windows (Setup .exe)](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_DOWNLOAD_WINDOWS-Setup_1.0.6.exe-1b7a4e?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Joao7001/BreakPointFolderOrganizer/releases/latest/download/Break-Point-Folder-Organizer-Setup-1.0.6.exe)
+[![GitHub Releases](https://img.shields.io/badge/Releases-v1.0.6-17181c?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Joao7001/BreakPointFolderOrganizer/releases/latest)
 [![Plataforma](https://img.shields.io/badge/Plataforma-Windows_10_%2F_11_(x64)-d49b27?style=for-the-badge)](https://github.com/Joao7001/BreakPointFolderOrganizer/releases/latest)
 
 Aplicação desktop interna da **Break Point** desenvolvida para unificar e automatizar rotinas operacionais de produção, padronização de pacotes de arquivos e geração de relatórios de estoque em uma única interface.
@@ -27,13 +27,15 @@ Ferramenta de cruzamento e consolidação de exportações da plataforma de e-co
 
 ---
 
-## Novidades da Versão `1.0.5`
+## Novidades da Versão `1.0.6`
 
-* **Novas Cores Classificadas como `Darker Colors`**: Adicionado reconhecimento automático de **`Army Heather`** (`Army`) e **`Storm Blue`** na lista de palavras-chave de cores escuras (`Darker Colors`) para classificação precisa em `Topwear DTF` e `Bottom Wear DTF`.
-* **Melhorias Consolidadas (`1.0.4` + `1.0.5`)**:
+* **Multi Setup (`+ 1 Design`)**: Adicionada a opção de organizar múltiplos designs do mesmo cliente (`Customer / Design #`) de uma só vez na aba `SETUP`, escolhendo a letra (`Design Letter`), posição da logo (`Centered` / `Pocket`) e ZIPs de cada design.
+  * **Separação Automática por `#Número Letra`**: Quando houver 2 ou mais designs no Multi Setup, **todas** as pastas raiz (`All Black`, `Bags`, `Bottom Wear DTF`, `Colored RashGuard`, `Hats and Beanies`, `No Gi`, `Stickers` e `Topwear DTF`) passam a receber subpastas individuais no padrão `#<Número> <Letra>` mantendo a estrutura interna oficial sem misturar arquivos.
+  * **Importação Sem Erro Prematuro**: No modo Multi Setup, os ZIPs podem ser carregados em qualquer ordem antes de clicar em `Analisar e Organizar Arquivos`.
+* **Melhorias Consolidadas (`1.0.5`)**:
+  * **Novas Cores Classificadas como `Darker Colors`**: Reconhecimento automático de **`Army Heather`** (`Army`) e **`Storm Blue`** na lista de cores escuras (`Darker Colors`) para classificação precisa em `Topwear DTF` e `Bottom Wear DTF`.
   * **Fluxo Simplificado do `My Store`**: Detecção automática de letras de design (`A`, `B`, `C`...) e criação automática de subpastas por variação (`#<Número> <Letra>`).
   * **Detecção Visual de Transparência**: Diferenciação automática pixel a pixel entre `Final Files` (fundo transparente) e `Mockups` (fundo sólido).
-  * **Regras de Classificação e Filtros**: Suporte a `Shorts`/`Joggers` em `No Gi` e `All Black` como `Bottom Wear DTF`, `Other Colors` → `Light Colors`, `Academy Rashguard`, `Colored RashGuard`, `TTNH`/`Windbreaker` e filtros para `/LOGOS/`, lotes no plural e patches avulsos.
 
 ---
 
@@ -54,9 +56,9 @@ Ferramenta de cruzamento e consolidação de exportações da plataforma de e-co
    * *(💡 **Dica**: Se a sua V1 era a versão portátil em pasta solta, basta apagar o arquivo/pasta antigo da V1 e excluir o atalho antigo da sua Área de Trabalho para não confundir com o novo).*
 2. **2️⃣ Baixar o Instalador Oficial no GitHub**:
    * Clique no botão verde **DOWNLOAD WINDOWS** no topo desta página ou baixe diretamente o arquivo com **`Setup`** no nome:
-     👉 **[`Break-Point-Folder-Organizer-Setup-1.0.5.exe`](https://github.com/Joao7001/BreakPointFolderOrganizer/releases/latest/download/Break-Point-Folder-Organizer-Setup-1.0.5.exe)**
+     👉 **[`Break-Point-Folder-Organizer-Setup-1.0.6.exe`](https://github.com/Joao7001/BreakPointFolderOrganizer/releases/latest/download/Break-Point-Folder-Organizer-Setup-1.0.6.exe)**
 3. **3️⃣ Instalar no Computador (e passar pela tela azul do Windows)**:
-   * Abra o arquivo `Break-Point-Folder-Organizer-Setup-1.0.5.exe` baixado.
+   * Abra o arquivo `Break-Point-Folder-Organizer-Setup-1.0.6.exe` baixado.
    * Caso o Windows SmartScreen exiba a tela azul (*"O Windows protegeu o computador"*), clique em **`Mais informações`** → **`Executar assim mesmo`**.
    * Conclua o assistente de instalação clicando em **Avançar / Instalar** e **Concluir**.
 4. **4️⃣ Pronto! Atualização Automática Ativa (`AutoUpdater`)**:
