@@ -421,7 +421,7 @@ const MyStoreEngine = {
   },
 
   isZipUpName(fileName) {
-    return /\b(zip\s*-?\s*ups?|zipups?)\b/i.test(fileName);
+    return /\b(zip\s*-?\s*ups?|zipups?|windbreakers?)\b/i.test(fileName);
   },
 
   /**

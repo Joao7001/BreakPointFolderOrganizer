@@ -186,6 +186,7 @@ const CategoryClassifier = {
       return mem.colorGroup;
     }
 
+    if (/\bwindbreakers?\b/i.test(lower)) return "Black";
     if (/\bsherpa\b/i.test(lower)) return "Darker Colors";
     if (/\bblack\s+camo\b/i.test(lower)) return "Darker Colors";
     if (allowWhite && /\bwhite\b/i.test(lower)) return "White";
@@ -239,7 +240,7 @@ const CategoryClassifier = {
   isSeparatedZipUpFile(originalName, relativePath, config) {
     if (config.topwearType !== "Centered") return false;
     const productOnly = this.cleanProductPartForColor(originalName);
-    if (/\b(zip\s*ups?|zip-ups?|zipups?|sherpa\s+zip\s*up|varsity\s+zip\s*up|pocket\s*logo|pocket)\b/i.test(productOnly)) {
+    if (/\b(zip\s*ups?|zip-ups?|zipups?|sherpa\s+zip\s*up|varsity\s+zip\s*up|windbreakers?|pocket\s*logo|pocket)\b/i.test(productOnly)) {
       return true;
     }
     const zipLetter = (config.zipUpLetter || "B").trim().toUpperCase();
@@ -570,7 +571,7 @@ const CategoryClassifier = {
     const isTopwearKeyword =
       /\b(topwear|dtf|ttnh|windbreaker|basketball\s*jersey|jersey|tank\s*top|crewneck|sweatshirt|cropped|oversized|t-shirt|tshirt|tee|shirt|hoodie|zip\s*ups?|zip-ups?|zipups?|sherpa|varsity|sweater|camiseta|moletom|pocket)\b/i.test(productNameClean) ||
       /\b(topwear|zip\s*ups?|zip-ups?|zipups?|shirts?\s+and\s+hoodies?)\b/i.test(relPathLower);
-    const mentionsZipUpGarment = /\b(zip\s*ups?|zip-ups?|zipups?|sherpa\s+zip\s*up|varsity\s+zip\s*up)\b/i.test(productNameClean);
+    const mentionsZipUpGarment = /\b(zip\s*ups?|zip-ups?|zipups?|sherpa\s+zip\s*up|varsity\s+zip\s*up|windbreakers?)\b/i.test(productNameClean);
     const isSeparatedZipUp = this.isSeparatedZipUpFile(originalName, relativePath, config);
 
     if (isTopwearKeyword || isSeparatedZipUp) {
@@ -587,9 +588,11 @@ const CategoryClassifier = {
         warnings.push("Faixa etária não explícita no Final File de Topwear DTF.");
       }
 
+      const isWindbreaker = /\bwindbreakers?\b/i.test(productNameClean);
+
       if (isSeparatedZipUp) {
-        let colorGroup = this.detectColorGroup(originalName, relativePath, false);
-        if (/\bwhite\b/i.test(productNameClean)) {
+        let colorGroup = isWindbreaker ? "Black" : this.detectColorGroup(originalName, relativePath, false);
+        if (!isWindbreaker && /\bwhite\b/i.test(productNameClean)) {
           needsReview = true;
           reviewType = "ZIPUP_WHITE_FORBIDDEN";
           warnings.push("Não existe pasta White para Zip Ups. Realocado para Light Colors.");
@@ -611,7 +614,7 @@ const CategoryClassifier = {
         };
       }
 
-      const colorGroup = this.detectColorGroup(originalName, relativePath, !mentionsZipUpGarment) || "Black";
+      const colorGroup = isWindbreaker ? "Black" : (this.detectColorGroup(originalName, relativePath, !mentionsZipUpGarment) || "Black");
       const isGenericBlackHoodieMockup = isMockupFile && colorGroup === "Black" && /\bblack\s+hoodie\s+mockup\b/i.test(productNameClean) && !explicitAge && config.shareMockupsAdultKids;
       const isPocketModeZipUpMockup = isMockupFile && mentionsZipUpGarment && config.topwearType !== "Centered";
       const shouldShare = isGenericBlackHoodieMockup || isPocketModeZipUpMockup;
